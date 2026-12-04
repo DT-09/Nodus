@@ -65,3 +65,14 @@ CREATE INDEX IF NOT EXISTS idx_sales_opportunities_tenant ON sales_opportunities
 CREATE INDEX IF NOT EXISTS idx_sales_runs_tenant ON sales_agent_runs(tenant_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sales_tasks_tenant ON sales_agent_tasks(tenant_id,status,scheduled_for);
 CREATE INDEX IF NOT EXISTS idx_sales_actions_tenant ON sales_action_log(tenant_id,created_at DESC);
+
+CREATE TABLE IF NOT EXISTS approvals (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  task_id TEXT NOT NULL REFERENCES sales_agent_tasks(id) ON DELETE CASCADE,
+  decision TEXT NOT NULL CHECK (decision IN ('approved','rejected')),
+  decided_by TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_sales_approvals_tenant ON approvals(tenant_id,created_at DESC);
