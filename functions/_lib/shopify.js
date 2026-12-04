@@ -19,7 +19,12 @@ export async function unseal(ciphertext,iv,secret) {
 }
 export function validShop(value) {
   const shop=String(value||"").trim().toLowerCase();
-  return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(shop) ? shop : null;
+  const parts=shop.split(".");
+  if(parts.length!==3||parts[1]!=="myshopify"||parts[2]!=="com")return null;
+  const label=parts[0];
+  if(!label||label.length>63||label.startsWith("-")||label.endsWith("-"))return null;
+  for(const ch of label)if(!((ch>="a"&&ch<="z")||(ch>="0"&&ch<="9")||ch==="-"))return null;
+  return shop;
 }
 export async function verifyShopifyHmac(params,secret) {
   const supplied=params.get("hmac"); if(!supplied||!secret)return false;
