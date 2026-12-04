@@ -2,7 +2,7 @@ import{schema,json,id,now,passwordHash,cookie,hash}from'../../_lib/db.js';
 export async function onRequestPost({request,env}){
  try{
   const b=await request.json(),email=String(b.email||'').trim().toLowerCase(),company=String(b.company||'').trim(),password=String(b.password||'');
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||company.length<2||password.length<12)return json({error:'Use a valid email, company and password of at least 12 characters.'},400);
+  if(!email.includes("@")||email.lastIndexOf(".")<email.indexOf("@")+2||email.includes(" ")||company.length<2||password.length<12)return json({error:'Use a valid email, company and password of at least 12 characters.'},400);
   await schema(env.NODUS_DB);
   const uid=id(),token=id(),at=now(),pass=await passwordHash(password);
   await env.NODUS_DB.prepare('INSERT INTO users VALUES(?,?,?,?,?)').bind(uid,email,company,pass,at).run();
