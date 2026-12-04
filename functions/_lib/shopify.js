@@ -45,3 +45,19 @@ export async function queueJob(db,userId,shop,type,payload={}) {
   return id;
 }
 export { hash };
+
+export async function getStoreToken(db,store,env) {
+  const nowSeconds=Math.floor(Date.now()/1000);
+  if(store.access_token_expires_at>nowSeconds+300)return unseal(store.access_token_ciphertext,store.access_token_iv,env.TOKEN_ENCRYPTION_KEY);
+  const refresh=await unseal(store.refresh_token_ciphertext,store.refresh_token_iv,env.TOKEN_ENCRYPTION_KEY);
+  const response=await fetch(`https://${store.shop_domain}/admin/oauth/access_token`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({client_id:env.SHOPIFY_API_KEY,client_secret:env.SHOPIFY_API_SECRET,grant_type:"refresh_token",refresh_token:refresh})});
+  const token=await response.json();
+  if(!response.ok||!token.access_token||!token.refresh_token){
+    await db.prepare("UPDATE sales_shopify_stores SET status='expired',updated_at=? WHERE id=?").bind(new Date().toISOString(),store.id).run();
+    throw new Error("Shopify access could not be refreshed. Reconnect the store.");
+  }
+  const access=await seal(token.access_token,env.TOKEN_ENCRYPTION_KEY), nextRefresh=await seal(token.refresh_token,env.TOKEN_ENCRYPTION_KEY), at=new Date().toISOString();
+  await db.prepare("UPDATE sales_shopify_stores SET access_token_ciphertext=?,access_token_iv=?,refresh_token_ciphertext=?,refresh_token_iv=?,access_token_expires_at=?,refresh_token_expires_at=?,updated_at=? WHERE id=?")
+    .bind(access.ciphertext,access.iv,nextRefresh.ciphertext,nextRefresh.iv,nowSeconds+Number(token.expires_in||3600),nowSeconds+Number(token.refresh_token_expires_in||7776000),at,store.id).run();
+  return token.access_token;
+}
