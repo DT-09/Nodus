@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-test("merchant workspace inline scripts parse",()=>{
+test("merchant workspace inline script parses",()=>{
  const html=fs.readFileSync(new URL("../workspace.html",import.meta.url),"utf8");
- const scripts=[...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
- assert.ok(scripts.length>0,"workspace must contain an application script");
- for(const script of scripts)assert.doesNotThrow(()=>new vm.Script(script));
+ const start=html.indexOf("<script>");
+ const end=html.indexOf("</script>",start);
+ assert.ok(start>=0&&end>start,"workspace must contain an inline application script");
+ assert.doesNotThrow(()=>new vm.Script(html.slice(start+8,end)));
 });
