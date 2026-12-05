@@ -1,5 +1,14 @@
 const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
 const round=(n,d=3)=>Number(Number(n||0).toFixed(d));
+export function normalizeProbability(value) {
+ if(value===null||value===undefined||String(value).trim()==="")return null;
+ const n=Number(value);
+ if(!Number.isFinite(n)||n<0||n>100)return null;
+ return round(n>1?n/100:n,4);
+}
+export function buildTaskPayload(signal) {
+ return {decision:signal.decision||null,evidence:Array.isArray(signal.evidence)?signal.evidence:[],priority_score:Number(signal.priority_score)||0,action:signal.action||null};
+}
 export function validateMerchantContext(input={}) {
  const allowed=new Set(["profitable_sales_growth","revenue_growth","retention","conversion","inventory_health","customer_experience"]);
  return {business_name:String(input.business_name||"").trim().slice(0,160),business_model:String(input.business_model||"").trim().slice(0,120),primary_objective:allowed.has(input.primary_objective)?input.primary_objective:"profitable_sales_growth",secondary_objectives:Array.isArray(input.secondary_objectives)?input.secondary_objectives.filter(x=>allowed.has(x)).slice(0,5):[],constraints:input.constraints&&typeof input.constraints==="object"&&!Array.isArray(input.constraints)?input.constraints:{},brand_guidelines:String(input.brand_guidelines||"").slice(0,4000),timezone:String(input.timezone||"UTC").slice(0,80),currency:String(input.currency||"").slice(0,8)};
