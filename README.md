@@ -37,17 +37,18 @@ The Rust crate contains tested decision primitives. The live Cloudflare Pages ru
 - Shopify production credentials must be configured before OAuth can be tested with a live store.
 - Initial Shopify scopes are read-only: read_orders, read_products, read_inventory.\n- Native CSV pipeline import is available for non-Shopify businesses; CSV ingestion is not a substitute for live CRM synchronisation.
 - Initial sync samples up to 100 orders and 100 products and reports pagination limits.
-- The native operating cycle analyses imported CRM pipeline records and connected Shopify snapshots, then creates evidence-backed opportunities and review tasks. Approved CRM follow-up work creates an unsent draft in the workspace; it does not send messages. The system does not publish campaigns, change prices, issue discounts or mutate Shopify records.
+- The native operating cycle analyses imported CRM pipeline records and connected Shopify snapshots, then creates evidence-backed opportunities and review tasks. Pipeline forecasts keep currencies separate and weight deal amounts by recorded probability. Unknown deal values and missing probabilities are surfaced rather than silently treated as known.
+- Approved CRM follow-up work creates an unsent draft in the workspace; it does not send messages. The system does not publish campaigns, change prices, issue discounts or mutate Shopify records.
 - The approval endpoint can create and verify an internal follow-up draft. External CRM write actions, email delivery and campaign execution still require dedicated, permission-scoped integrations.
 - Customer messaging requires consent-aware integrations and applicable protected-data permissions.
-- PayPal production configuration requires the relevant plan and webhook identifiers.
-- The new adaptive-agent migration must be applied to production D1 before the new context, feedback and operating-cycle endpoints can run.
+- PayPal production configuration requires client credentials, a billing plan ID and webhook ID. These are not currently configured in the production Pages environment.
+- The adaptive-agent and native CRM schema must be present in production D1 before context, feedback and operating-cycle endpoints can run.
 
 ## Runtime and deployment
 
 - Cloudflare Pages and Pages Functions: website and authenticated APIs.
 - Cloudflare D1: merchant, integration, memory, feedback, decision and audit records.
-- Cloudflare Worker: scheduled runner.
+- Cloudflare Worker: scheduled runner endpoint exists, but a deployed scheduled trigger and non-empty operator secret are required before recurring execution is operational.
 - Shopify Admin GraphQL API and webhooks: authorised commerce connectivity.
 - Rust: native decision-kernel research and tested policy primitives.
 - TypeScript/JavaScript: current deployed application and operating engine.
