@@ -1,5 +1,6 @@
 import {json,currentUser,id,now} from "../../_lib/db.js";
-import {buildOperatingPlan,applyMerchantPreferences} from "../../_lib/agent-engine.js";\nimport {createAIAnalystBrief} from "../../_lib/ai-analyst.js";
+import {buildOperatingPlan,applyMerchantPreferences} from "../../_lib/agent-engine.js";
+import {createAIAnalystBrief} from "../../_lib/ai-analyst.js";
 async function ensureTenant(env,user){await env.NODUS_DB.prepare("INSERT OR IGNORE INTO tenants(id,name,email,password_hash,plan,status,created_at,updated_at) SELECT id,company,email,password_hash,'trial','active',created_at,created_at FROM users WHERE id=?").bind(user.id).run();await env.NODUS_DB.prepare("INSERT OR IGNORE INTO agent_policies(tenant_id) VALUES(?)").bind(user.id).run();}
 export async function onRequestPost({request,env}){
  const user=await currentUser(request,env);if(!user)return json({error:"Sign in required."},401);await ensureTenant(env,user);
