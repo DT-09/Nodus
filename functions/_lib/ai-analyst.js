@@ -1,10 +1,10 @@
 const MODEL="@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const clean=(v,max=500)=>String(v??"").replace(/[\u0000-\u001f]/g," ").trim().slice(0,max);
 export async function createAIAnalystBrief(env,profile,plan,metrics={}){
- if(!env.AI||typeof env.AI.run!=="function")return {status:"unavailable",reason:"Workers AI binding is not configured."};
  const signals=(plan.signals||[]).slice(0,20).map(s=>({kind:s.kind,severity:s.severity,summary:clean(s.summary,260),evidence:(s.evidence||[]).slice(0,5).map(e=>({metric:clean(e.metric,80),value:e.value??null}))}));
  const kinds=[...new Set(signals.map(s=>s.kind))];
  if(!signals.length)return {status:"ready",executive_summary:"No material sales signals were detected in the available data.",priority_kinds:[],watchouts:["A quiet signal queue is not proof that the sales operation is healthy; check data coverage and freshness."],recommended_reviews:["Confirm that the imported pipeline represents the full active sales operation."]};
+ if(!env.AI||typeof env.AI.run!=="function")return {status:"unavailable",reason:"Workers AI binding is not configured."};
  try{
   const raw=await env.AI.run(MODEL,{
    messages:[
