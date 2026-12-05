@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildOperatingPlan,deriveSalesSignals,derivePipelineSignals,decideAction,validateMerchantContext,applyMerchantPreferences} from "../functions/_lib/agent-engine.js";
+import {buildOperatingPlan,deriveSalesSignals,derivePipelineSignals,summarizePipeline,decideAction,validateMerchantContext,applyMerchantPreferences} from "../functions/_lib/agent-engine.js";
 
 test("merchant context accepts known objectives and rejects arbitrary objective strings",()=>{
  const p=validateMerchantContext({primary_objective:"retention",secondary_objectives:["conversion","not-a-real-objective"],constraints:{discount_ceiling:10}});
@@ -59,4 +59,24 @@ test("CRM-only operating plan does not invent Shopify inventory or order signals
 test("native CRM flags open deals whose expected close date has passed",()=>{
  const signals=derivePipelineSignals([{id:"deal-overdue",name:"Renewal",company:"Acme",status:"open",stage:"proposal",expected_close_date:"2020-01-01",last_activity_at:new Date().toISOString(),next_step:"Confirm status"}],{primary_objective:"revenue_growth"});
  assert.ok(signals.some(s=>s.kind==="pipeline_close_date_overdue"));
+});
+
+test("pipeline summary separates currencies and calculates weighted exposure",()=>{
+ const summary=summarizePipeline([
+  {status:"open",stage:"proposal",currency:"USD",amount_minor:10000,probability:0.5,last_activity_at:"2020-01-01T00:00:00.000Z",next_step:"Call",expected_close_date:"2020-01-01"},
+  {status:"open",stage:"lead",currency:"EUR",amount_minor:5000,probability:0.2,last_activity_at:new Date().toISOString(),next_step:""},
+  {status:"won",stage:"won",currency:"USD",amount_minor:90000,probability:1}
+ ]);
+ assert.equal(summary.open_deals,2);
+ assert.equal(summary.by_currency.length,2);
+ assert.equal(summary.by_currency.find(x=>x.currency==="USD").weighted_pipeline_minor,5000);
+ assert.equal(summary.by_currency.find(x=>x.currency==="EUR").weighted_pipeline_minor,1000);
+ assert.equal(summary.stale_deals,1);
+ assert.equal(summary.missing_next_step_deals,1);
+ assert.equal(summary.overdue_close_date_deals,1);
+});
+test("operating plan exposes currency-separated pipeline forecast",()=>{
+ const plan=buildOperatingPlan({crm_only:true,pipeline_deals:[{id:"d",status:"open",stage:"proposal",currency:"GBP",amount_minor:12000,probability:0.25}]},{primary_objective:"revenue_growth"});
+ assert.equal(plan.pipeline.by_currency[0].currency,"GBP");
+ assert.equal(plan.pipeline.by_currency[0].weighted_pipeline_minor,3000);
 });
