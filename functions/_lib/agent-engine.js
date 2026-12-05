@@ -4,7 +4,20 @@ export function validateMerchantContext(input={}) {
  const allowed=new Set(["profitable_sales_growth","revenue_growth","retention","conversion","inventory_health","customer_experience"]);
  return {business_name:String(input.business_name||"").trim().slice(0,160),business_model:String(input.business_model||"").trim().slice(0,120),primary_objective:allowed.has(input.primary_objective)?input.primary_objective:"profitable_sales_growth",secondary_objectives:Array.isArray(input.secondary_objectives)?input.secondary_objectives.filter(x=>allowed.has(x)).slice(0,5):[],constraints:input.constraints&&typeof input.constraints==="object"&&!Array.isArray(input.constraints)?input.constraints:{},brand_guidelines:String(input.brand_guidelines||"").slice(0,4000),timezone:String(input.timezone||"UTC").slice(0,80),currency:String(input.currency||"").slice(0,8)};
 }
-export function applyMerchantPreferences(profile={},rows=[]) {\n const next={...profile};\n const allowed=new Set(["profitable_sales_growth","revenue_growth","retention","conversion","inventory_health","customer_experience"]);\n for(const row of rows){let value;try{value=JSON.parse(row.preference_value_json)}catch{continue;}\n  if(row.preference_key==="primary_objective"&&allowed.has(value))next.primary_objective=value;\n  if(row.preference_key==="excluded_signal_kinds"&&Array.isArray(value))next.excluded_signal_kinds=value.filter(x=>typeof x==="string").slice(0,30);\n  if(row.preference_key==="discount_ceiling_percent"&&Number.isFinite(Number(value)))next.discount_ceiling_percent=Math.max(0,Math.min(100,Number(value)));\n  if(row.preference_key==="risk_tolerance"&&["low","medium","high"].includes(value))next.risk_tolerance=value;\n }\n return next;\n}\nexport function scoreSignal(signal,objective="profitable_sales_growth") {
+export function applyMerchantPreferences(profile={},rows=[]) {
+ const next={...profile};
+ const allowed=new Set(["profitable_sales_growth","revenue_growth","retention","conversion","inventory_health","customer_experience"]);
+ for(const row of rows){
+  let value;
+  try{value=JSON.parse(row.preference_value_json)}catch{continue;}
+  if(row.preference_key==="primary_objective"&&allowed.has(value))next.primary_objective=value;
+  if(row.preference_key==="excluded_signal_kinds"&&Array.isArray(value))next.excluded_signal_kinds=value.filter(x=>typeof x==="string").slice(0,30);
+  if(row.preference_key==="discount_ceiling_percent"&&Number.isFinite(Number(value)))next.discount_ceiling_percent=Math.max(0,Math.min(100,Number(value)));
+  if(row.preference_key==="risk_tolerance"&&["low","medium","high"].includes(value))next.risk_tolerance=value;
+ }
+ return next;
+}
+export function scoreSignal(signal,objective="profitable_sales_growth") {
  const priority={critical:1,high:.82,medium:.58,low:.3}[signal.severity]||.3;
  const confidence=clamp(Number(signal.confidence)||0),relevance=signal.objectives?.includes(objective)?1:.78,evidence=Array.isArray(signal.evidence)&&signal.evidence.length?1:.5;
  return round(priority*confidence*relevance*evidence);
