@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "check": "find functions -type f -name '*.js' -print0 | xargs -0 -n1 node --check",
-    "check:migrations": "python -c \"import pathlib,sqlite3; db=sqlite3.connect(':memory:'); [db.executescript(p.read_text()) for p in sorted(pathlib.Path('migrations').glob('*.sql'))]; print('All D1 migrations applied successfully to a clean SQLite database')\""
+    "test": "node --test tests/*.test.js",
+    "check:migrations": "python -c \"import pathlib,sqlite3; db=sqlite3.connect(':memory:'); [db.executescript(p.read_text()) for p in sorted(pathlib.Path('migrations').glob('*.sql'))]; print('All D1 migrations applied successfully to a clean SQLite database')\"",
+    "test:rust": "cd engine && cargo test"
   }
 }
