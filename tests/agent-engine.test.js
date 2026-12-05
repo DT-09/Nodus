@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildOperatingPlan,deriveSalesSignals,decideAction,validateMerchantContext,applyMerchantPreferences} from "../functions/_lib/agent-engine.js";
+import {buildOperatingPlan,deriveSalesSignals,derivePipelineSignals,decideAction,validateMerchantContext,applyMerchantPreferences} from "../functions/_lib/agent-engine.js";
 
 test("merchant context accepts known objectives and rejects arbitrary objective strings",()=>{
  const p=validateMerchantContext({primary_objective:"retention",secondary_objectives:["conversion","not-a-real-objective"],constraints:{discount_ceiling:10}});
@@ -41,4 +41,17 @@ test("explicit merchant preferences override the default objective",()=>{
  const p=applyMerchantPreferences({primary_objective:"profitable_sales_growth"},[{preference_key:"primary_objective",preference_value_json:'"retention"'},{preference_key:"excluded_signal_kinds",preference_value_json:'["discount_intensity"]'}]);
  assert.equal(p.primary_objective,"retention");
  assert.deepEqual(p.excluded_signal_kinds,["discount_intensity"]);
+});
+
+test("native CRM pipeline flags stale opportunities and missing next steps",()=>{
+ const signals=derivePipelineSignals([{id:"deal-1",name:"Renewal",company:"Acme",status:"open",stage:"proposal",last_activity_at:"2020-01-01T00:00:00.000Z",next_step:"",amount_minor:120000,currency:"USD"}],{primary_objective:"revenue_growth"});
+ assert.ok(signals.some(s=>s.kind==="pipeline_stalled"));
+ assert.ok(signals.some(s=>s.kind==="pipeline_missing_next_step"));
+ assert.ok(signals.every(s=>s.action.type==="crm_follow_up_draft"));
+});
+test("CRM-only operating plan does not invent Shopify inventory or order signals",()=>{
+ const plan=buildOperatingPlan({crm_only:true,pipeline_deals:[{id:"deal-2",name:"New sale",status:"open",stage:"lead",last_activity_at:"2020-01-01T00:00:00.000Z"}]},{primary_objective:"revenue_growth"},{autonomy_level:"recommend"});
+ assert.ok(plan.signals.some(s=>s.kind==="pipeline_stalled"));
+ assert.ok(!plan.signals.some(s=>s.kind==="insufficient_sales_activity"));
+ assert.ok(plan.summary.approval_required>=1);
 });
