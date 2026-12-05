@@ -1,6 +1,6 @@
 import { json, now, hash } from "../../_lib/db.js";
 import { getStoreToken, shopifyGraphql } from "../../_lib/shopify.js";
-import { buildOperatingPlan, applyMerchantPreferences } from "../../_lib/agent-engine.js";
+import { buildOperatingPlan, applyMerchantPreferences, buildTaskPayload } from "../../_lib/agent-engine.js";
 async function syncStore(env,userId,shop) {
  const store=await env.NODUS_DB.prepare("SELECT * FROM sales_shopify_stores WHERE user_id=? AND shop_domain=? AND status='connected'").bind(userId,shop).first();
  if(!store)throw new Error("Connected Shopify store not found.");
@@ -44,7 +44,7 @@ async function analyseStore(env,userId,shop) {
   if(duplicate){duplicates++;continue;}
   const oid=crypto.randomUUID(),tid=crypto.randomUUID(),decision=signal.decision;
   await env.NODUS_DB.prepare("INSERT INTO sales_opportunities(id,tenant_id,source,kind,title,summary,evidence_json,estimated_value_minor,currency,confidence,status,created_at,updated_at) VALUES(?,?,'nodus_native',?,?,?,?,?,?,?,'open',?,?)").bind(oid,userId,signal.kind,signal.title,signal.summary,JSON.stringify(signal.evidence),null,metrics.currency||"USD",signal.confidence,at,at).run();
-  await env.NODUS_DB.prepare("INSERT INTO sales_agent_tasks(id,tenant_id,run_id,opportunity_id,action_type,title,description,payload_json,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(tid,userId,runId,oid,signal.action.type,signal.action.title,signal.action.description,JSON.stringify({decision,evidence:signal.evidence,priority_score:signal.priority_score}),decision.status==="permitted_internal"?"proposed":"awaiting_approval",at).run();
+  await env.NODUS_DB.prepare("INSERT INTO sales_agent_tasks(id,tenant_id,run_id,opportunity_id,action_type,title,description,payload_json,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(tid,userId,runId,oid,signal.action.type,signal.action.title,signal.action.description,JSON.stringify(buildTaskPayload(signal)),decision.status==="permitted_internal"?"proposed":"awaiting_approval",at).run();
   await env.NODUS_DB.prepare("INSERT INTO agent_decision_records(id,tenant_id,run_id,decision_type,objective,evidence_json,selected_action_json,policy_result,confidence,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),userId,runId,signal.kind,profile.primary_objective,JSON.stringify(signal.evidence),JSON.stringify(signal.action),decision.status,signal.confidence,at).run();
   created++;
  }
