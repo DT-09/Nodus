@@ -19,6 +19,6 @@ export async function onRequestPost({request,env}){
  }
  plan.summary.opportunities_created=created;plan.summary.duplicates_suppressed=duplicates;
  await env.NODUS_DB.prepare("UPDATE sales_agent_runs SET status='succeeded',result_json=?,finished_at=? WHERE id=?").bind(JSON.stringify(plan),now(),runId).run();
- await env.NODUS_DB.prepare("INSERT INTO sales_action_log(id,tenant_id,run_id,action_type,status,request_json,result_json,policy_reason,created_at) VALUES(?,?,?,'native_operating_cycle','verified',?,?,?,?)").bind(id(),user.id,runId,JSON.stringify({shop:store.shop_domain,snapshot_at:snapshot.synced_at}),JSON.stringify(plan.summary),"Native deterministic analysis only; no external commerce action was executed.",now()).run();
+ await env.NODUS_DB.prepare("INSERT INTO sales_action_log(id,tenant_id,run_id,action_type,status,request_json,result_json,policy_reason,created_at) VALUES(?,?,?,'native_operating_cycle','proposed',?,?,?,?)").bind(id(),user.id,runId,JSON.stringify({shop:store.shop_domain,snapshot_at:snapshot.synced_at}),JSON.stringify(plan.summary),"Native deterministic analysis only; no external commerce action was executed.",now()).run();
  return json({run_id:runId,status:"succeeded",plan});
 }
