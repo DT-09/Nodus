@@ -38,7 +38,21 @@ export function decideAction(signal,policy={}) {
  if(policy.autonomy_level==="bounded_autonomy"&&allowed.includes(type)&&["data_review","merchant_review","margin_review"].includes(type))return {status:"permitted_internal",reason:"Internal review task is within explicit merchant policy."};
  return {status:"approval_required",reason:"External or consequential actions require explicit merchant approval."};
 }
+export function derivePipelineSignals(deals=[],profile={}) {
+ const signals=[];
+ for(const deal of deals.slice(0,200)){
+  if(deal.status!=="open"||["won","lost"].includes(deal.stage))continue;
+  const last=Date.parse(deal.last_activity_at||deal.updated_at||deal.created_at||"");
+  const days=Number.isFinite(last)?Math.max(0,Math.floor((Date.now()-last)/86400000)):999;
+  const company=deal.company||"Account",stage=deal.stage||"lead";
+  if(days>=14)signals.push({kind:"pipeline_stalled",severity:days>=30?"high":"medium",title:"Follow-up overdue: "+String(deal.name||"Sales opportunity").slice(0,120),summary:"This open opportunity has had no recorded activity for "+days+" days. Review the relationship and decide whether a follow-up is appropriate.",confidence:last?0.9:0.62,objectives:["profitable_sales_growth","revenue_growth"],evidence:[{metric:"days_since_activity",value:days},{metric:"stage",value:stage},{metric:"amount_minor",value:deal.amount_minor??null,currency:deal.currency||"USD"}],action:{type:"crm_follow_up_draft",title:"Prepare follow-up draft",description:"Create an unsent follow-up draft for "+company+"; inspect and send it through an authorised channel.",deal_id:deal.id}});
+  if(!String(deal.next_step||"").trim())signals.push({kind:"pipeline_missing_next_step",severity:"medium",title:"No next step recorded: "+String(deal.name||"Sales opportunity").slice(0,110),summary:"This open opportunity has no recorded next action. Define a clear owner and next step before it goes stale.",confidence:0.94,objectives:["profitable_sales_growth","revenue_growth"],evidence:[{metric:"stage",value:stage},{metric:"next_step",value:null},{metric:"company",value:company}],action:{type:"crm_follow_up_draft",title:"Prepare next-step follow-up",description:"Prepare an unsent follow-up draft and a suggested next step for "+company+".",deal_id:deal.id}});
+ }
+ return signals.filter(s=>!(profile.excluded_signal_kinds||[]).includes(s.kind)).map(s=>({...s,priority_score:scoreSignal(s,profile.primary_objective)})).sort((a,b)=>b.priority_score-a.priority_score);
+}
 export function buildOperatingPlan(metrics,profile,policy={}) {
- const signals=deriveSalesSignals(metrics,profile);
+ const signals=metrics.crm_only?[]:deriveSalesSignals(metrics,profile);
+ if(Array.isArray(metrics.pipeline_deals))signals.push(...derivePipelineSignals(metrics.pipeline_deals,profile));
+ signals.sort((a,b)=>b.priority_score-a.priority_score);
  return {version:1,generated_at:new Date().toISOString(),objective:profile.primary_objective||"profitable_sales_growth",data_quality:{orders_truncated:!!metrics.orders_truncated,products_truncated:!!metrics.products_truncated,coverage_note:metrics.coverage_note||"Not supplied"},signals:signals.map(s=>({...s,decision:decideAction(s,policy)})),summary:{signals_detected:signals.length,approval_required:signals.filter(s=>decideAction(s,policy).status==="approval_required").length,blocked:signals.filter(s=>decideAction(s,policy).status==="blocked").length}};
 }
