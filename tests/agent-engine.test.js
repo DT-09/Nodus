@@ -55,3 +55,8 @@ test("CRM-only operating plan does not invent Shopify inventory or order signals
  assert.ok(!plan.signals.some(s=>s.kind==="insufficient_sales_activity"));
  assert.ok(plan.summary.approval_required>=1);
 });
+
+test("native CRM flags open deals whose expected close date has passed",()=>{
+ const signals=derivePipelineSignals([{id:"deal-overdue",name:"Renewal",company:"Acme",status:"open",stage:"proposal",expected_close_date:"2020-01-01",last_activity_at:new Date().toISOString(),next_step:"Confirm status"}],{primary_objective:"revenue_growth"});
+ assert.ok(signals.some(s=>s.kind==="pipeline_close_date_overdue"));
+});
