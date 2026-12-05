@@ -1,5 +1,6 @@
 import { json, now, hash } from "../../_lib/db.js";
 import { getStoreToken, shopifyGraphql } from "../../_lib/shopify.js";
+import { buildOperatingPlan } from "../../_lib/agent-engine.js";
 async function syncStore(env,userId,shop) {
  const store=await env.NODUS_DB.prepare("SELECT * FROM sales_shopify_stores WHERE user_id=? AND shop_domain=? AND status='connected'").bind(userId,shop).first();
  if(!store)throw new Error("Connected Shopify store not found.");
@@ -25,41 +26,30 @@ async function syncStore(env,userId,shop) {
 async function analyseStore(env,userId,shop) {
  await env.NODUS_DB.prepare("INSERT OR IGNORE INTO tenants(id,name,email,password_hash,plan,status,created_at,updated_at) SELECT id,company,email,password_hash,'trial','active',created_at,created_at FROM users WHERE id=?").bind(userId).run();
  await env.NODUS_DB.prepare("INSERT OR IGNORE INTO agent_policies(tenant_id) VALUES(?)").bind(userId).run();
- const policy=await env.NODUS_DB.prepare("SELECT pause_all FROM agent_policies WHERE tenant_id=?").bind(userId).first();
+ const policy=await env.NODUS_DB.prepare("SELECT * FROM agent_policies WHERE tenant_id=?").bind(userId).first();
  if(policy?.pause_all)return {skipped:true,reason:"Automation paused by merchant."};
  const sub=await env.NODUS_DB.prepare("SELECT status FROM user_subscriptions WHERE user_id=? ORDER BY updated_at DESC LIMIT 1").bind(userId).first();
  if(!sub||sub.status!=="ACTIVE")return {skipped:true,reason:"No active subscription."};
- if(!env.AI)throw new Error("Cloudflare AI binding is unavailable.");
- const snapshot=await env.NODUS_DB.prepare("SELECT metrics_json,period_start,period_end,currency FROM sales_store_metrics WHERE user_id=? AND shop_domain=? ORDER BY synced_at DESC LIMIT 1").bind(userId,shop).first();
+ const snapshot=await env.NODUS_DB.prepare("SELECT metrics_json,period_start,period_end,currency,synced_at FROM sales_store_metrics WHERE user_id=? AND shop_domain=? ORDER BY synced_at DESC LIMIT 1").bind(userId,shop).first();
  if(!snapshot)throw new Error("No Shopify metrics available for analysis.");
- const metrics=JSON.parse(snapshot.metrics_json),runId=crypto.randomUUID(),at=now();
- const objective="Autonomously review the connected Shopify store's sales signals and create evidence-backed opportunities for merchant review.";
- await env.NODUS_DB.prepare("INSERT INTO sales_agent_runs(id,tenant_id,trigger_type,objective,status,input_json,started_at,created_at) VALUES(?,?,'scheduled_store_review',?,'running',?,?,?)").bind(runId,userId,objective,JSON.stringify({shop,metrics}),at,at).run();
- try{
-  const prompt=`You are NODUS, a rigorous Shopify sales-operations analyst. Analyse only the supplied aggregate store metrics. Do not invent customer details, market facts, causes, margins, conversion rates or revenue forecasts. Distinguish observed facts from hypotheses. Return ONLY valid JSON with keys: executive_summary (string), health_signals (array of {signal,observation,confidence}), opportunities (array of {kind,title,summary,evidence,confidence,estimated_value_minor,action_type,action_title,action_description}), data_gaps (array), next_review_in_hours (number). Opportunities must be specific, useful and grounded in the observed metrics. If data is insufficient, say so and return fewer opportunities. Never propose contacting customers, issuing discounts, publishing campaigns, changing prices or editing the store without explicit human approval. estimated_value_minor must be null unless directly computable from supplied data. Currency is ${metrics.currency}. Metrics: ${JSON.stringify(metrics)}`;
-  const response=await env.AI.run("@cf/meta/llama-3.1-8b-instruct",{messages:[{role:"system",content:"Return valid JSON only. Be conservative, evidence-led and precise."},{role:"user",content:prompt}],max_tokens:1800,temperature:0.15});
-  const raw=response.response||response.output_text||"",result=JSON.parse(raw.replace(/^\s*```json|\s*```$/g,"").trim());
-  if(!Array.isArray(result.opportunities))throw new Error("Model response did not contain an opportunities array.");
-  let created=0;
-  for(const o of result.opportunities.slice(0,12)){
-   const title=String(o.title||"Untitled opportunity").slice(0,180);
-   const duplicate=await env.NODUS_DB.prepare("SELECT id FROM sales_opportunities WHERE tenant_id=? AND title=? AND status='open' AND created_at>=datetime('now','-7 days') LIMIT 1").bind(userId,title).first();
-   if(duplicate)continue;
-   const oid=crypto.randomUUID(),tid=crypto.randomUUID(),confidence=Math.max(0,Math.min(1,Number(o.confidence)||0));
-   await env.NODUS_DB.prepare("INSERT INTO sales_opportunities(id,tenant_id,source,kind,title,summary,evidence_json,estimated_value_minor,currency,confidence,status,created_at,updated_at) VALUES(?,?,'shopify_agent',?,?,?,?,?,?,?,'open',?,?)")
-    .bind(oid,userId,String(o.kind||"sales_opportunity").slice(0,60),title,String(o.summary||"").slice(0,2000),JSON.stringify(o.evidence||[]),Number.isSafeInteger(o.estimated_value_minor)?o.estimated_value_minor:null,metrics.currency,confidence,at,at).run();
-   await env.NODUS_DB.prepare("INSERT INTO sales_agent_tasks(id,tenant_id,run_id,opportunity_id,action_type,title,description,payload_json,status,created_at) VALUES(?,?,?,?,?,?,?,?,'awaiting_approval',?)")
-    .bind(tid,userId,runId,oid,String(o.action_type||"review").slice(0,60),String(o.action_title||"Review recommendation").slice(0,180),String(o.action_description||"").slice(0,2000),JSON.stringify({approval_required:true}),at).run();
-   created++;
-  }
-  await env.NODUS_DB.prepare("UPDATE sales_agent_runs SET status='succeeded',result_json=?,finished_at=? WHERE id=?").bind(JSON.stringify(result),now(),runId).run();
-  await env.NODUS_DB.prepare("INSERT INTO sales_action_log(id,tenant_id,run_id,action_type,status,request_json,result_json,policy_reason,created_at) VALUES(?,?,?,'scheduled_store_analysis','verified',?,?,?,?)")
-   .bind(crypto.randomUUID(),userId,runId,JSON.stringify({shop,period_start:snapshot.period_start,period_end:snapshot.period_end}),JSON.stringify({opportunities_created:created}),"Read-only analysis. No external sales action was executed.",now()).run();
-  return {run_id:runId,status:"succeeded",opportunities_created:created};
- }catch(e){
-  await env.NODUS_DB.prepare("UPDATE sales_agent_runs SET status='failed',error_message=?,finished_at=? WHERE id=?").bind(String(e.message||"Analysis failed").slice(0,500),now(),runId).run();
-  throw e;
+ const row=await env.NODUS_DB.prepare("SELECT * FROM merchant_profiles WHERE tenant_id=?").bind(userId).first();
+ const profile=row?{...row,secondary_objectives:JSON.parse(row.secondary_objectives_json||"[]"),constraints:JSON.parse(row.constraints_json||"{}")}:{primary_objective:"profitable_sales_growth",currency:snapshot.currency};
+ const metrics=JSON.parse(snapshot.metrics_json),plan=buildOperatingPlan(metrics,profile,policy||{}),runId=crypto.randomUUID(),at=now();
+ await env.NODUS_DB.prepare("INSERT INTO sales_agent_runs(id,tenant_id,trigger_type,objective,status,input_json,started_at,created_at) VALUES(?,?,'scheduled_native_cycle',?,'running',?,?,?)").bind(runId,userId,"Scheduled NODUS cycle for "+shop+" against "+profile.primary_objective+".",JSON.stringify({shop,snapshot_at:snapshot.synced_at,plan_version:plan.version}),at,at).run();
+ let created=0,duplicates=0;
+ for(const signal of plan.signals){
+  const duplicate=await env.NODUS_DB.prepare("SELECT id FROM sales_opportunities WHERE tenant_id=? AND kind=? AND title=? AND status='open' AND created_at>=datetime('now','-7 days') LIMIT 1").bind(userId,signal.kind,signal.title).first();
+  if(duplicate){duplicates++;continue;}
+  const oid=crypto.randomUUID(),tid=crypto.randomUUID(),decision=signal.decision;
+  await env.NODUS_DB.prepare("INSERT INTO sales_opportunities(id,tenant_id,source,kind,title,summary,evidence_json,estimated_value_minor,currency,confidence,status,created_at,updated_at) VALUES(?,?,'nodus_native',?,?,?,?,?,?,?,'open',?,?)").bind(oid,userId,signal.kind,signal.title,signal.summary,JSON.stringify(signal.evidence),null,metrics.currency||"USD",signal.confidence,at,at).run();
+  await env.NODUS_DB.prepare("INSERT INTO sales_agent_tasks(id,tenant_id,run_id,opportunity_id,action_type,title,description,payload_json,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(tid,userId,runId,oid,signal.action.type,signal.action.title,signal.action.description,JSON.stringify({decision,evidence:signal.evidence,priority_score:signal.priority_score}),decision.status==="permitted_internal"?"proposed":"awaiting_approval",at).run();
+  await env.NODUS_DB.prepare("INSERT INTO agent_decision_records(id,tenant_id,run_id,decision_type,objective,evidence_json,selected_action_json,policy_result,confidence,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(crypto.randomUUID(),userId,runId,signal.kind,profile.primary_objective,JSON.stringify(signal.evidence),JSON.stringify(signal.action),decision.status,signal.confidence,at).run();
+  created++;
  }
+ plan.summary.opportunities_created=created;plan.summary.duplicates_suppressed=duplicates;
+ await env.NODUS_DB.prepare("UPDATE sales_agent_runs SET status='succeeded',result_json=?,finished_at=? WHERE id=?").bind(JSON.stringify(plan),now(),runId).run();
+ await env.NODUS_DB.prepare("INSERT INTO sales_action_log(id,tenant_id,run_id,action_type,status,request_json,result_json,policy_reason,created_at) VALUES(?,?,?,'native_scheduled_analysis','proposed',?,?,?,?)").bind(crypto.randomUUID(),userId,runId,JSON.stringify({shop,snapshot_at:snapshot.synced_at}),JSON.stringify(plan.summary),"Native deterministic analysis only; no external commerce action was executed.",now()).run();
+ return {run_id:runId,status:"succeeded",signals_detected:plan.summary.signals_detected,opportunities_created:created,duplicates_suppressed:duplicates};
 }
 export async function onRequestPost({request,env}) {
  const auth=request.headers.get("authorization")||"",bearer=auth.startsWith("Bearer ")?auth.slice(7):"";
