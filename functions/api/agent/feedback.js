@@ -12,8 +12,12 @@ export async function onRequestPost({request,env}){
  await env.NODUS_DB.prepare("INSERT INTO merchant_feedback(id,tenant_id,feedback_type,target_type,target_id,rating,message,structured_json,disposition,created_at) VALUES(?,?,?,?,?,?,?,?, 'received',?)").bind(fid,user.id,b.feedback_type,String(b.target_type||"").slice(0,60),String(b.target_id||"").slice(0,120),rating,message,JSON.stringify(structured),at).run();
  await env.NODUS_DB.prepare("INSERT INTO agent_memory_events(id,tenant_id,event_type,subject,content_json,confidence,source_ref,created_at) VALUES(?,?, 'merchant_feedback', ?, ?,1,?,?)").bind(id(),user.id,b.feedback_type,JSON.stringify({message,structured,rating}),fid,at).run();
  let updated=false;
- if(b.feedback_type==="preference"&&typeof structured.preference_key==="string"&&structured.preference_key.length<=100&&Object.hasOwn(structured,"preference_value")){
-  await env.NODUS_DB.prepare("INSERT INTO merchant_preferences(id,tenant_id,preference_key,preference_value_json,source,confidence,status,updated_at) VALUES(?,?,?,?, 'explicit',1,'active',?) ON CONFLICT(tenant_id,preference_key) DO UPDATE SET preference_value_json=excluded.preference_value_json,source='explicit',confidence=1,status='active',updated_at=excluded.updated_at").bind(id(),user.id,structured.preference_key,JSON.stringify(structured.preference_value),at).run();
+ if(b.feedback_type==="preference"&&typeof structured.preference_key==="string"&&Object.hasOwn(structured,"preference_value")){
+  const key=structured.preference_key,value=structured.preference_value;
+  const objectives=["profitable_sales_growth","revenue_growth","retention","conversion","inventory_health","customer_experience"];
+  const valid=(key==="primary_objective"&&objectives.includes(value))||(key==="discount_ceiling_percent"&&Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=100)||(key==="risk_tolerance"&&["low","medium","high"].includes(value))||(key==="excluded_signal_kinds"&&Array.isArray(value)&&value.length<=30&&value.every(x=>typeof x==="string"&&x.length<=80));
+  if(!valid)return json({error:"Unsupported preference key or invalid preference value."},400);
+  await env.NODUS_DB.prepare("INSERT INTO merchant_preferences(id,tenant_id,preference_key,preference_value_json,source,confidence,status,updated_at) VALUES(?,?,?,?, 'explicit',1,'active',?) ON CONFLICT(tenant_id,preference_key) DO UPDATE SET preference_value_json=excluded.preference_value_json,source='explicit',confidence=1,status='active',updated_at=excluded.updated_at").bind(id(),user.id,key,JSON.stringify(value),at).run();
   await env.NODUS_DB.prepare("UPDATE merchant_feedback SET disposition='applied' WHERE id=?").bind(fid).run();updated=true;
  }
  return json({ok:true,feedback_id:fid,preference_updated:updated,disposition:updated?"applied":"received"});
