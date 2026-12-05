@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildOperatingPlan,deriveSalesSignals,decideAction,validateMerchantContext} from "../functions/_lib/agent-engine.js";
+import {buildOperatingPlan,deriveSalesSignals,decideAction,validateMerchantContext,applyMerchantPreferences} from "../functions/_lib/agent-engine.js";
 
 test("merchant context accepts known objectives and rejects arbitrary objective strings",()=>{
  const p=validateMerchantContext({primary_objective:"retention",secondary_objectives:["conversion","not-a-real-objective"],constraints:{discount_ceiling:10}});
@@ -35,4 +35,10 @@ test("operating plan explains approval and data quality",()=>{
  assert.ok(plan.summary.signals_detected>=2);
  assert.ok(plan.summary.approval_required>=1);
  assert.equal(plan.data_quality.orders_truncated,true);
+});
+
+test("explicit merchant preferences override the default objective",()=>{
+ const p=applyMerchantPreferences({primary_objective:"profitable_sales_growth"},[{preference_key:"primary_objective",preference_value_json:'"retention"'},{preference_key:"excluded_signal_kinds",preference_value_json:'["discount_intensity"]'}]);
+ assert.equal(p.primary_objective,"retention");
+ assert.deepEqual(p.excluded_signal_kinds,["discount_intensity"]);
 });
