@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildOperatingPlan,deriveSalesSignals,derivePipelineSignals,summarizePipeline,decideAction,validateMerchantContext,applyMerchantPreferences} from "../functions/_lib/agent-engine.js";
+import {buildOperatingPlan,deriveSalesSignals,derivePipelineSignals,summarizePipeline,decideAction,validateMerchantContext,applyMerchantPreferences,normalizeProbability,buildTaskPayload} from "../functions/_lib/agent-engine.js";
 
 test("merchant context accepts known objectives and rejects arbitrary objective strings",()=>{
  const p=validateMerchantContext({primary_objective:"retention",secondary_objectives:["conversion","not-a-real-objective"],constraints:{discount_ceiling:10}});
@@ -79,4 +79,20 @@ test("operating plan exposes currency-separated pipeline forecast",()=>{
  const plan=buildOperatingPlan({crm_only:true,pipeline_deals:[{id:"d",status:"open",stage:"proposal",currency:"GBP",amount_minor:12000,probability:0.25}]},{primary_objective:"revenue_growth"});
  assert.equal(plan.pipeline.by_currency[0].currency,"GBP");
  assert.equal(plan.pipeline.by_currency[0].weighted_pipeline_minor,3000);
+});
+
+test("CRM import probabilities accept fractions and percentage values without inflating them",()=>{
+ assert.equal(normalizeProbability("0.5"),0.5);
+ assert.equal(normalizeProbability("50"),0.5);
+ assert.equal(normalizeProbability("100"),1);
+ assert.equal(normalizeProbability("0"),0);
+ assert.equal(normalizeProbability(""),null);
+ assert.equal(normalizeProbability("-1"),null);
+ assert.equal(normalizeProbability("101"),null);
+});
+test("scheduled CRM task payload preserves the deal reference needed by approval",()=>{
+ const payload=buildTaskPayload({decision:{status:"approval_required"},evidence:[{metric:"days_since_activity",value:20}],priority_score:0.8,action:{type:"crm_follow_up_draft",deal_id:"deal-123"}});
+ assert.equal(payload.action.deal_id,"deal-123");
+ assert.equal(payload.decision.status,"approval_required");
+ assert.equal(payload.priority_score,0.8);
 });
