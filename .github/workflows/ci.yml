@@ -14,5 +14,11 @@ jobs:
           node-version: 22
       - name: Check Pages Functions JavaScript syntax
         run: npm run check
+      - name: Test native sales decision engine
+        run: npm test
       - name: Apply migrations to a clean SQLite database
         run: npm run check:migrations
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust decision kernel
+        run: npm run test:rust
