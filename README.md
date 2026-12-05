@@ -1,76 +1,53 @@
 # NODUS
 
-NODUS is an independently engineered autonomous sales-operations system for businesses across commerce, B2B, SaaS and services. Shopify is one optional connector, not the product boundary. Its product objective is to understand each merchant's business, identify the work that matters, execute only within explicit permissions, verify outcomes and adapt to feedback without requiring repeated instructions.
+NODUS is a business operations agent for sales teams across commerce, B2B, SaaS and services. It turns existing sales data into evidence-backed priorities, review tasks and approval-gated follow-up drafts.
 
-## Engineering principles
+Shopify is optional. A business can begin with a CSV export from its CRM or spreadsheet.
 
-- NODUS owns its orchestration, merchant memory, decision policies, execution contracts, evaluation and supervision.
-- No third-party agent framework or external agent is required to make core decisions.
-- Deterministic calculations and policy enforcement are implemented in application code, not delegated to an LLM.
-- Model inference is an optional reasoning capability, not the authority for permissions, financial arithmetic or execution truth.
-- External commerce systems still require their supported APIs for reading or changing merchant data.
-- No action is reported as executed until its external result is verified.
+## What works today
 
-## Current implementation
+- Tenant-scoped accounts and authenticated workspaces.
+- Native sales pipeline import from CSV.
+- Deterministic pipeline analysis for stale opportunities, missing next steps and overdue close dates.
+- Currency-separated pipeline totals and probability-weighted pipeline exposure.
+- Evidence-backed operating plans with confidence and priority scores.
+- Persistent business objectives, operating preferences and pause controls.
+- Auditable agent runs, decisions, opportunities and tasks.
+- Approval-gated creation of unsent follow-up drafts.
+- Optional AI analyst summaries through the platform's AI binding.
+- Optional Shopify read integration for store snapshots.
 
-- Public commercial homepage and multi-industry merchant workspace.\n- Native tenant-scoped sales CRM with CSV pipeline ingestion for businesses that do not use Shopify.\n- Pipeline intelligence for stale opportunities and missing next steps.\n- Approval-gated creation of unsent follow-up drafts, stored as auditable workspace activities.\n- Optional Cloudflare Workers AI analyst brief using schema-constrained JSON; AI insights cannot authorise actions or override deterministic policy.
-- Authentication, tenant foundation and Shopify OAuth/webhook integration.
-- Encrypted expiring Shopify offline credentials.
-- Scheduled store synchronisation and D1 snapshots.
-- Native deterministic sales signal engine with evidence, confidence, objective relevance and priority scoring.
-- Merchant context API: persistent business objectives, constraints, brand guidance, timezone and currency.
-- Feedback API: corrections, preferences, ratings and feedback history.
-- Explicit merchant preferences stored separately from inferred context.
-- Autonomous operating-cycle endpoint that creates deduplicated, evidence-backed opportunities, tasks and decision records from the latest snapshot.
-- Global pause and merchant action policies.
-- Rust decision-kernel crate for deterministic scoring and policy primitives.
-- Automated JavaScript syntax, Node test, SQL migration and Rust test commands.
+## Important operating boundaries
 
-## Native decision engine
+NODUS does not send customer messages, publish campaigns, alter prices, issue discounts or write changes to connected Shopify stores. Follow-up approval creates an internal draft only. External execution requires separately authorised integrations and permissions.
 
-The current engine is deliberately conservative. It detects signals supported by the synchronised data, including inventory risks, discount intensity and incomplete data coverage. It produces review tasks and records why a decision was made. It does not fabricate margin, customer behaviour, conversion or revenue impact.
+AI summaries are advisory. Deterministic calculations and merchant policies remain authoritative. When AI inference is unavailable, deterministic analysis continues.
 
-The Rust crate contains tested decision primitives. The live Cloudflare Pages runtime currently executes the JavaScript implementation; the Rust crate is not yet compiled to WebAssembly or linked into production. That integration is a separate engineering step and must be benchmarked before replacing the working runtime.
+The Shopify connector is optional. NODUS's native CSV pipeline and operating cycle do not require a Shopify account.
 
-## Current operational limits
+## Platform
 
-- Shopify production credentials must be configured before OAuth can be tested with a live store.
-- Initial Shopify scopes are read-only: read_orders, read_products, read_inventory.\n- Native CSV pipeline import is available for non-Shopify businesses; CSV ingestion is not a substitute for live CRM synchronisation.
-- Initial sync samples up to 100 orders and 100 products and reports pagination limits.
-- The native operating cycle analyses imported CRM pipeline records and connected Shopify snapshots, then creates evidence-backed opportunities and review tasks. Pipeline forecasts keep currencies separate and weight deal amounts by recorded probability. Unknown deal values and missing probabilities are surfaced rather than silently treated as known.
-- Approved CRM follow-up work creates an unsent draft in the workspace; it does not send messages. The system does not publish campaigns, change prices, issue discounts or mutate Shopify records.
-- The approval endpoint can create and verify an internal follow-up draft. External CRM write actions, email delivery and campaign execution still require dedicated, permission-scoped integrations.
-- Customer messaging requires consent-aware integrations and applicable protected-data permissions.
-- PayPal production configuration requires client credentials, a billing plan ID and webhook ID. These are not currently configured in the production Pages environment.
-- The adaptive-agent and native CRM schema must be present in production D1 before context, feedback and operating-cycle endpoints can run.
+- Cloudflare Pages Functions for the website and authenticated APIs.
+- Cloudflare D1 for tenant, sales, decision and audit data.
+- Cloudflare Workers AI for optional analyst summaries.
+- Shopify Admin API and webhooks for the optional commerce connector.
+- Rust decision-kernel research crate; the live operating runtime currently uses JavaScript.
 
-## Runtime and deployment
+## Deployment
 
-- Cloudflare Pages and Pages Functions: website and authenticated APIs.
-- Cloudflare D1: merchant, integration, memory, feedback, decision and audit records.
-- Cloudflare Worker: scheduled runner endpoint exists, but a deployed scheduled trigger and non-empty operator secret are required before recurring execution is operational.
-- Shopify Admin GraphQL API and webhooks: authorised commerce connectivity.
-- Rust: native decision-kernel research and tested policy primitives.
-- TypeScript/JavaScript: current deployed application and operating engine.
+The source repository is connected to Cloudflare Pages. Production operation depends on correctly configured platform bindings, database migrations and payment-provider setup. A deployment succeeding does not, by itself, prove that sign-up, agent execution or subscription activation works end to end.
 
-Production Pages project: nodus-hq  
-Production URL: https://nodus-hq.pages.dev  
-Source repository: https://github.com/DT-09/Nodus
+## Verification
 
-## Required production configuration
+Run the repository checks:
 
-Configure secrets in Cloudflare, never in source control:
+```sh
+npm run check
+npm test
+npm run check:migrations
+npm run test:rust
+```
 
-- SHOPIFY_API_KEY
-- SHOPIFY_API_SECRET
-- TOKEN_ENCRYPTION_KEY
-- PAYPAL_CLIENT_ID
-- PAYPAL_CLIENT_SECRET
-- PAYPAL_PLAN_ID
-- PAYPAL_WEBHOOK_ID
+## Source
 
-## Supervision
-
-Merchants must be able to inspect the connected store, data coverage, context and preferences, feedback history, agent runs, decision evidence, pending approvals, failed jobs and pause state.
-
-A successful deployment is not proof of a successful live integration. Production readiness requires a merchant-approved test store and end-to-end verification of synchronisation, analysis, permissions, execution and read-back.
+https://github.com/DT-09/Nodus
