@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildOperatingPlan,deriveSalesSignals,decideAction,validateMerchantContext} from "../functions/_lib/agent-engine.js";
+
+test("merchant context accepts known objectives and rejects arbitrary objective strings",()=>{
+ const p=validateMerchantContext({primary_objective:"retention",secondary_objectives:["conversion","not-a-real-objective"],constraints:{discount_ceiling:10}});
+ assert.equal(p.primary_objective,"retention");
+ assert.deepEqual(p.secondary_objectives,["conversion"]);
+ assert.equal(p.constraints.discount_ceiling,10);
+});
+
+test("stockout signal is evidence-backed and prioritised",()=>{
+ const signals=deriveSalesSignals({products_observed:12,products_out_of_stock:2,orders_observed:8},{primary_objective:"inventory_health"});
+ assert.equal(signals[0].kind,"inventory_stockout");
+ assert.equal(signals[0].evidence[0].value,2);
+ assert.ok(signals[0].priority_score>0.8);
+});
+
+test("incomplete sample produces an explicit data-quality signal",()=>{
+ const signals=deriveSalesSignals({orders_observed:100,products_observed:100,orders_truncated:true,coverage_note:"Latest 100 only."},{primary_objective:"revenue_growth"});
+ assert.ok(signals.some(s=>s.kind==="limited_data_coverage"));
+});
+
+test("paused policy blocks all decisions",()=>{
+ assert.equal(decideAction({action:{type:"merchant_review"}},{pause_all:1}).status,"blocked");
+});
+
+test("bounded autonomy never authorises external campaign work",()=>{
+ const signal={action:{type:"campaign_publish"}};
+ assert.equal(decideAction(signal,{autonomy_level:"bounded_autonomy",allowed_actions:'["campaign_publish"]'}).status,"approval_required");
+});
+
+test("operating plan explains approval and data quality",()=>{
+ const plan=buildOperatingPlan({orders_observed:0,products_observed:3,orders_truncated:true},{primary_objective:"profitable_sales_growth"},{autonomy_level:"recommend"});
+ assert.ok(plan.summary.signals_detected>=2);
+ assert.ok(plan.summary.approval_required>=1);
+ assert.equal(plan.data_quality.orders_truncated,true);
+});
