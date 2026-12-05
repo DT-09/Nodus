@@ -1,6 +1,6 @@
 import { json, now, hash } from "../../_lib/db.js";
 import { getStoreToken, shopifyGraphql } from "../../_lib/shopify.js";
-import { buildOperatingPlan } from "../../_lib/agent-engine.js";
+import { buildOperatingPlan, applyMerchantPreferences } from "../../_lib/agent-engine.js";
 async function syncStore(env,userId,shop) {
  const store=await env.NODUS_DB.prepare("SELECT * FROM sales_shopify_stores WHERE user_id=? AND shop_domain=? AND status='connected'").bind(userId,shop).first();
  if(!store)throw new Error("Connected Shopify store not found.");
@@ -33,7 +33,9 @@ async function analyseStore(env,userId,shop) {
  const snapshot=await env.NODUS_DB.prepare("SELECT metrics_json,period_start,period_end,currency,synced_at FROM sales_store_metrics WHERE user_id=? AND shop_domain=? ORDER BY synced_at DESC LIMIT 1").bind(userId,shop).first();
  if(!snapshot)throw new Error("No Shopify metrics available for analysis.");
  const row=await env.NODUS_DB.prepare("SELECT * FROM merchant_profiles WHERE tenant_id=?").bind(userId).first();
- const profile=row?{...row,secondary_objectives:JSON.parse(row.secondary_objectives_json||"[]"),constraints:JSON.parse(row.constraints_json||"{}")}:{primary_objective:"profitable_sales_growth",currency:snapshot.currency};
+ const baseProfile=row?{...row,secondary_objectives:JSON.parse(row.secondary_objectives_json||"[]"),constraints:JSON.parse(row.constraints_json||"{}")}:{primary_objective:"profitable_sales_growth",currency:snapshot.currency};
+ const prefRows=await env.NODUS_DB.prepare("SELECT preference_key,preference_value_json FROM merchant_preferences WHERE tenant_id=? AND status=?").bind(userId,"active").all();
+ const profile=applyMerchantPreferences(baseProfile,prefRows.results||[]);
  const metrics=JSON.parse(snapshot.metrics_json),plan=buildOperatingPlan(metrics,profile,policy||{}),runId=crypto.randomUUID(),at=now();
  await env.NODUS_DB.prepare("INSERT INTO sales_agent_runs(id,tenant_id,trigger_type,objective,status,input_json,started_at,created_at) VALUES(?,?,'scheduled_native_cycle',?,'running',?,?,?)").bind(runId,userId,"Scheduled NODUS cycle for "+shop+" against "+profile.primary_objective+".",JSON.stringify({shop,snapshot_at:snapshot.synced_at,plan_version:plan.version}),at,at).run();
  let created=0,duplicates=0;
