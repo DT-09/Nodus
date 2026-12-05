@@ -1,6 +1,6 @@
 # NODUS
 
-NODUS is an independently engineered sales-operations agent for Shopify merchants. Its product objective is to understand each merchant's business, identify the work that matters, execute only within explicit permissions, verify outcomes and adapt to feedback without requiring repeated instructions.
+NODUS is an independently engineered autonomous sales-operations system for businesses across commerce, B2B, SaaS and services. Shopify is one optional connector, not the product boundary. Its product objective is to understand each merchant's business, identify the work that matters, execute only within explicit permissions, verify outcomes and adapt to feedback without requiring repeated instructions.
 
 ## Engineering principles
 
@@ -13,7 +13,7 @@ NODUS is an independently engineered sales-operations agent for Shopify merchant
 
 ## Current implementation
 
-- Public commercial homepage and merchant workspace.
+- Public commercial homepage and multi-industry merchant workspace.\n- Native tenant-scoped sales CRM with CSV pipeline ingestion for businesses that do not use Shopify.\n- Pipeline intelligence for stale opportunities and missing next steps.\n- Approval-gated creation of unsent follow-up drafts, stored as auditable workspace activities.\n- Optional Cloudflare Workers AI analyst brief using schema-constrained JSON; AI insights cannot authorise actions or override deterministic policy.
 - Authentication, tenant foundation and Shopify OAuth/webhook integration.
 - Encrypted expiring Shopify offline credentials.
 - Scheduled store synchronisation and D1 snapshots.
@@ -35,10 +35,10 @@ The Rust crate contains tested decision primitives. The live Cloudflare Pages ru
 ## Current operational limits
 
 - Shopify production credentials must be configured before OAuth can be tested with a live store.
-- Initial Shopify scopes are read-only: read_orders, read_products, read_inventory.
+- Initial Shopify scopes are read-only: read_orders, read_products, read_inventory.\n- Native CSV pipeline import is available for non-Shopify businesses; CSV ingestion is not a substitute for live CRM synchronisation.
 - Initial sync samples up to 100 orders and 100 products and reports pagination limits.
-- The native operating cycle currently analyses snapshots and creates internal review tasks. It does not publish campaigns, message customers, change prices, issue discounts or mutate Shopify records.
-- The approval endpoint records a decision; it is not yet a complete external execution adapter.
+- The native operating cycle analyses imported CRM pipeline records and connected Shopify snapshots, then creates evidence-backed opportunities and review tasks. Approved CRM follow-up work creates an unsent draft in the workspace; it does not send messages. The system does not publish campaigns, change prices, issue discounts or mutate Shopify records.
+- The approval endpoint can create and verify an internal follow-up draft. External CRM write actions, email delivery and campaign execution still require dedicated, permission-scoped integrations.
 - Customer messaging requires consent-aware integrations and applicable protected-data permissions.
 - PayPal production configuration requires the relevant plan and webhook identifiers.
 - The new adaptive-agent migration must be applied to production D1 before the new context, feedback and operating-cycle endpoints can run.
