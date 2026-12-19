@@ -7,7 +7,8 @@ const required = [
   "merchant_profiles", "merchant_preferences", "merchant_feedback",
   "agent_decision_records", "sales_accounts", "sales_contacts",
   "sales_deals", "sales_activities", "sales_agent_runs",
-  "sales_agent_tasks", "sales_opportunities", "sales_action_log"
+  "sales_agent_tasks", "sales_opportunities", "sales_action_log",
+  "guest_intelligence_sessions", "guest_website_assets", "website_intelligence_limits"
 ];
 
 function mockDb(names = required, fail = false) {
@@ -45,6 +46,7 @@ test("health endpoint reports core readiness without exposing secret values", as
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.status, "ready");
+  assert.equal(body.core.database.website_intelligence_ready, true);
   assert.equal(body.integrations.paypal_checkout, true);
   assert.equal(body.integrations.paypal_webhooks, true);
   assert.equal(body.integrations.shopify, true);
@@ -59,6 +61,7 @@ test("health endpoint marks missing schema as degraded", async () => {
   assert.equal(response.status, 503);
   assert.equal(body.status, "degraded");
   assert.ok(body.core.database.missing_tables.includes("sales_deals"));
+  assert.equal(body.core.database.website_intelligence_ready, false);
   assert.equal(body.integrations.paypal_checkout, false);
 });
 

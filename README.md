@@ -1,10 +1,19 @@
-# NODUS
+# VISHN / NODUS
 
-NODUS is a business operations agent for sales teams across commerce, B2B, SaaS and services. It turns existing sales data into evidence-backed priorities, review tasks and approval-gated follow-up drafts.
+Vishn is the intelligence company. Nodus is its first commercial product. Nodus Uno is the current system, and Raman is Vishn's research initiative.
+
+Vishn builds intelligence. Nodus puts that intelligence to work. Raman researches how to make it more capable, reliable and independent.
+
+Nodus's existing business operations workspace serves sales teams across commerce, B2B, SaaS and services. It turns connected or imported sales data into evidence-backed priorities, review tasks and approval-gated follow-up drafts. Website Intelligence is the first anonymous public asset workflow: it retrieves one accessible website page, records what it can observe, and saves a temporary source-linked assessment.
 
 Shopify is optional. A business can begin with a CSV export from its CRM or spreadsheet.
 
-## What works today
+## What is implemented
+
+- Public Website Intelligence page scans one HTTPS page, extracts title, description, headings, text excerpts and visible links, and produces bounded structural observations and rule-based recommendations.
+- Guest Website Intelligence assets remain accessible for two hours and can be inspected, corrected, refreshed, versioned and exported as JSON without registration. Expired rows are removed on subsequent Website Intelligence requests; users can clear their own asset immediately.
+- Retrieval limits and honest failure reports are enforced: three scans per guest IP per hour, 120 scans globally per day, one 350 KB HTML page, up to three same-host redirects and a 12 second deadline.
+- Current Website Intelligence uses deterministic rules. It does not call a model, verify business claims against outside sources or claim customer outcomes.
 
 - Tenant-scoped accounts and authenticated workspaces.
 - Native sales pipeline import from CSV.
@@ -16,6 +25,8 @@ Shopify is optional. A business can begin with a CSV export from its CRM or spre
 - Approval-gated creation of unsent follow-up drafts.
 - Optional AI analyst summaries through the platform's AI binding.
 - Optional Shopify read integration for store snapshots.
+
+Raman's R-001 to R-004 programs are plans, not completed studies. No proprietary trained model, published benchmark, paid customer or public price is claimed here. Checkout remains disabled until provider and webhook verification are configured.
 
 ## Important operating boundaries
 
@@ -35,7 +46,7 @@ The Shopify connector is optional. NODUS's native CSV pipeline and operating cyc
 
 ## Deployment
 
-The source repository is connected to Cloudflare Pages. Production operation depends on correctly configured platform bindings, database migrations and payment-provider setup. A deployment succeeding does not, by itself, prove that sign-up, agent execution or subscription activation works end to end.
+The source repository is connected to Cloudflare Pages. The public website scan requires `NODUS_DB` and migration `0007_website_intelligence.sql`. Apply and verify all migrations before releasing a build that exposes the scan. Production operation also depends on correctly configured platform bindings and payment-provider setup. A deployment succeeding does not, by itself, prove that sign-up, agent execution or subscription activation works end to end.
 
 ## Verification
 

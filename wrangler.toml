@@ -1,0 +1,9 @@
+name = "nodus-sales"
+compatibility_date = "2026-10-13"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "NODUS_DB"
+database_name = "nodus-leads"
+database_id = "c8616191-c546-4dad-9179-1c59ba8aae78"
+migrations_dir = "migrations"

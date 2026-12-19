@@ -5,7 +5,8 @@ const REQUIRED_TABLES = [
   "merchant_profiles", "merchant_preferences", "merchant_feedback",
   "agent_decision_records", "sales_accounts", "sales_contacts",
   "sales_deals", "sales_activities", "sales_agent_runs",
-  "sales_agent_tasks", "sales_opportunities", "sales_action_log"
+  "sales_agent_tasks", "sales_opportunities", "sales_action_log",
+  "guest_intelligence_sessions", "guest_website_assets", "website_intelligence_limits"
 ];
 
 export async function onRequestGet({ env }) {
@@ -20,7 +21,8 @@ export async function onRequestGet({ env }) {
     database = {
       ok: true,
       schema_ready: missingTables.length === 0,
-      missing_tables: missingTables
+      missing_tables: missingTables,
+      website_intelligence_ready: !missingTables.includes("guest_website_assets") && !missingTables.includes("guest_intelligence_sessions")
     };
   } catch {
     database = { ok: false, schema_ready: false };

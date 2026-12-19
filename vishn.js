@@ -1,0 +1,2 @@
+const menu=document.querySelector(".menu");
+menu?.addEventListener("click",()=>{const nav=document.querySelector(".nav nav");const open=menu.getAttribute("aria-expanded")==="true";menu.setAttribute("aria-expanded",String(!open));nav.style.display=open?"none":"flex";nav.style.position="absolute";nav.style.top="54px";nav.style.left="0";nav.style.right="0";nav.style.padding="18px 22px";nav.style.flexDirection="column";nav.style.background="#0b0e12f5";});
