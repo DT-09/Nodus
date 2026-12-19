@@ -96,3 +96,34 @@ test("scheduled CRM task payload preserves the deal reference needed by approval
  assert.equal(payload.decision.status,"approval_required");
  assert.equal(payload.priority_score,0.8);
 });
+
+test("merchant discount preference ignores null and boolean values",()=>{
+ const profile=applyMerchantPreferences({discount_ceiling_percent:20},[
+  {preference_key:"discount_ceiling_percent",preference_value_json:"null"},
+  {preference_key:"discount_ceiling_percent",preference_value_json:"true"}
+ ]);
+ assert.equal(profile.discount_ceiling_percent,20);
+});
+
+test("merchant discount preference clamps numeric values to the supported range",()=>{
+ const profile=applyMerchantPreferences({},[
+  {preference_key:"discount_ceiling_percent",preference_value_json:"125"}
+ ]);
+ assert.equal(profile.discount_ceiling_percent,100);
+});
+
+test("excluded signal preferences are trimmed, unique and bounded strings",()=>{
+ const profile=applyMerchantPreferences({},[
+  {preference_key:"excluded_signal_kinds",preference_value_json:'["stockout"," stockout ","","discount",4]'}
+ ]);
+ assert.deepEqual(profile.excluded_signal_kinds,["stockout","discount"]);
+});
+
+test("task payload keeps priority scores finite and within zero to one",()=>{
+ const low=buildTaskPayload({priority_score:-4});
+ const high=buildTaskPayload({priority_score:12});
+ const invalid=buildTaskPayload({priority_score:NaN});
+ assert.equal(low.priority_score,0);
+ assert.equal(high.priority_score,1);
+ assert.equal(invalid.priority_score,0);
+});
