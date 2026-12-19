@@ -7,7 +7,7 @@ export function normalizeProbability(value) {
  return round(n>1?n/100:n,4);
 }
 export function buildTaskPayload(signal) {
- return {decision:signal.decision||null,evidence:Array.isArray(signal.evidence)?signal.evidence:[],priority_score:Number(signal.priority_score)||0,action:signal.action||null};
+ return {decision:signal.decision||null,evidence:Array.isArray(signal.evidence)?signal.evidence:[],priority_score:clamp(Number(signal.priority_score)||0),action:signal.action||null};
 }
 export function validateMerchantContext(input={}) {
  const allowed=new Set(["profitable_sales_growth","revenue_growth","retention","conversion","inventory_health","customer_experience"]);
@@ -20,8 +20,8 @@ export function applyMerchantPreferences(profile={},rows=[]) {
   let value;
   try{value=JSON.parse(row.preference_value_json)}catch{continue;}
   if(row.preference_key==="primary_objective"&&allowed.has(value))next.primary_objective=value;
-  if(row.preference_key==="excluded_signal_kinds"&&Array.isArray(value))next.excluded_signal_kinds=value.filter(x=>typeof x==="string").slice(0,30);
-  if(row.preference_key==="discount_ceiling_percent"&&Number.isFinite(Number(value)))next.discount_ceiling_percent=Math.max(0,Math.min(100,Number(value)));
+  if(row.preference_key==="excluded_signal_kinds"&&Array.isArray(value))next.excluded_signal_kinds=[...new Set(value.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim()))].slice(0,30);
+  if(row.preference_key==="discount_ceiling_percent"&&typeof value==="number"&&Number.isFinite(value))next.discount_ceiling_percent=Math.max(0,Math.min(100,value));
   if(row.preference_key==="risk_tolerance"&&["low","medium","high"].includes(value))next.risk_tolerance=value;
  }
  return next;
